@@ -1,0 +1,40 @@
+TARGET		:=	ezpp_game
+BUILD		:=	build_wii
+SOURCES		:=	source
+INCLUDES	:=	include
+
+include $(DEVKITPPC)/wii_rules
+
+CFLAGS		:=	-g -O2 -Wall $(MACHDEP) $(INCLUDE)
+CXXFLAGS	:=	$(CFLAGS)
+LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LIBS		:=	-lwiiuse -lbte -logc -lm
+
+LIBDIRS		:=	$(PORTLIBS) $(LIBOGC)
+
+export OUTPUT	:=	$(CURDIR)/$(TARGET)
+export TOPDIR	:=	$(CURDIR)
+export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+
+CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+export OFILES	:=	$(CFILES:.c=.o)
+export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD)
+export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+.PHONY: $(BUILD) clean all
+
+all: $(BUILD)
+
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+clean:
+	@rm -fr $(BUILD) $(TARGET).dol $(TARGET).elf
+
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+$(OUTPUT).dol	:	$(OUTPUT).elf
+$(OUTPUT).elf	:	$(OFILES)
+-include $(DEPSDIR)/*.d
+endif
