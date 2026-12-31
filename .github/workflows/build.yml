@@ -1,0 +1,83 @@
+name: EZ++ Multi-Platform Compiler
+
+on:
+  push:
+    paths:
+      - 'source/main.c'
+  workflow_dispatch:
+
+jobs:
+  build-3ds:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile 3DS (.3dsx)
+        run: |
+          cp Makefiles/Makefile.3ds Makefile
+          make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nintendo-3DS-3dsx
+          path: "*.3dsx"
+
+  build-wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Wii (.dol)
+        run: |
+          cp Makefiles/Makefile.wii Makefile
+          make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nintendo-Wii-dol
+          path: "*.dol"
+
+  build-pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Windows PC (.exe)
+        run: |
+          sudo apt-get update && sudo apt-get install -y mingw-w64 wget unzip
+          wget -q https://github.com
+          unzip -q raylib-5.5_win64_mingw-w64.zip
+          x86_64-w64-mingw32-gcc source/main.c -o ezpp_game.exe -Iraylib-5.5_win64_mingw-w64/include -Lraylib-5.5_win64_mingw-w64/lib -lraylib -lopengl32 -lgdi32 -lwinmm -static
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-PC-exe
+          path: ezpp_game.exe
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Unsigned iOS (.ipa)
+        run: |
+          brew install xcodegen raylib
+          mkdir -p ios_build && cp source/main.c ios_build/main.c
+          cat << 'EOF' > ios_build/project.yml
+          name: EZPPGame
+          options:
+            bundleIdPrefix: com.ezpp
+          targets:
+            EZPPGame:
+              type: application
+              platform: iOS
+              deploymentTarget: "15.0"
+              sources: [main.c]
+              settings:
+                PRODUCT_BUNDLE_IDENTIFIER: com.ezpp.game
+                GENERATE_INFOPLIST_FILE: YES
+                CODE_SIGNING_ALLOWED: NO
+          EOF
+          cd ios_build && xcodegen generate
+          xcodebuild -project EZPPGame.xcodeproj -scheme EZPPGame -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR=build
+          mkdir -p Payload && cp -r build/EZPPGame.app Payload/
+          zip -qr ../ezpp_game.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-Unsigned-ipa
+          path: ezpp_game.ipa
