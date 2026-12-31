@@ -1,40 +1,26 @@
-TARGET		:=	ezpp_game
-BUILD		:=	build_wii
-SOURCES		:=	source
-INCLUDES	:=	include
+TARGET   := ezpp_game
+SOURCES  := source
+CFILES   := $(wildcard $(SOURCES)/*.c)
+OFILES   := $(CFILES:.c=.o)
 
-include $(DEVKITPPC)/wii_rules
+MACHDEP  := -DGEKKO -mrvl -mcpu=750 -meabi -mhard-float
+CFLAGS   := -g -O2 -Wall $(MACHDEP) -I$(DEVKITPRO)/libogc/include
+LDFLAGS  := -g $(MACHDEP) -Wl,-Map,$(TARGET).map -L$(DEVKITPRO)/libogc/lib/wii
+LIBS     := -lwiiuse -lbte -logc -lm
 
-CFLAGS		:=	-g -O2 -Wall $(MACHDEP) $(INCLUDE)
-CXXFLAGS	:=	$(CFLAGS)
-LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
-LIBS		:=	-lwiiuse -lbte -logc -lm
+CC       := $(DEVKITPPC)/bin/powerpc-eabi-gcc
+ELF2DOL  := $(DEVKITPRO)/tools/bin/elf2dol
 
-LIBDIRS		:=	$(PORTLIBS) $(LIBOGC)
+all: $(TARGET).dol
 
-export OUTPUT	:=	$(CURDIR)/$(TARGET)
-export TOPDIR	:=	$(CURDIR)
-export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
-export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+$(TARGET).dol: $(TARGET).elf
+	$(ELF2DOL) $< $@
 
-CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-export OFILES	:=	$(CFILES:.c=.o)
-export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD)
-export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+$(TARGET).elf: $(OFILES)
+	$(CC) $(LDFLAGS) $(OFILES) $(LIBS) -o $@
 
-.PHONY: $(BUILD) clean all
-
-all: $(BUILD)
-
-$(BUILD):
-	@[ -d $@ ] || mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	@rm -fr $(BUILD) $(TARGET).dol $(TARGET).elf
-
-ifneq ($(BUILD),$(notdir $(CURDIR)))
-$(OUTPUT).dol	:	$(OUTPUT).elf
-$(OUTPUT).elf	:	$(OFILES)
--include $(DEPSDIR)/*.d
-endif
+	rm -f $(OFILES) $(TARGET).elf $(TARGET).dol $(TARGET).map
