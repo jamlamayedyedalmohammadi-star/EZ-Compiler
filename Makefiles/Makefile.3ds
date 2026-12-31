@@ -1,42 +1,26 @@
-TARGET		:=	ezpp_game
-BUILD		:=	build_3ds
-SOURCES		:=	source
-INCLUDES	:=	include
+TARGET   := ezpp_game
+SOURCES  := source
+CFILES   := $(wildcard $(SOURCES)/*.c)
+OFILES   := $(CFILES:.c=.o)
 
-ARCH		:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
-CFLAGS		:=	-g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH) $(INCLUDE) -D__3DS__
-CXXFLAGS	:=	$(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
-ASFLAGS		:=	-g $(ARCH)
-LDFLAGS		=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
-LIBS		:=	-lctru -lm
+ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+CFLAGS   := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH) -I$(DEVKITPRO)/libctru/include -D__3DS__
+LDFLAGS  := -specs=3dsx.specs -g $(ARCH) -L$(DEVKITPRO)/libctru/lib
+LIBS     := -lctru -lm
 
-LIBDIRS		:=	$(CTRULIB)
+CC       := $(DEVKITARM)/bin/arm-none-eabi-gcc
+3DSXTOOL := $(DEVKITPRO)/tools/bin/3dsxtool
 
-export OUTPUT	:=	$(CURDIR)/$(TARGET)
-export TOPDIR	:=	$(CURDIR)
-export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
-export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+all: $(TARGET).3dsx
 
-CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-export OFILES	:=	$(CFILES:.c=.o)
-export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD)
-export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+$(TARGET).3dsx: $(TARGET).elf
+	$(3DSXTOOL) $< $@
 
-.PHONY: $(BUILD) clean all
+$(TARGET).elf: $(OFILES)
+	$(CC) $(LDFLAGS) $(OFILES) $(LIBS) -o $@
 
-all: $(BUILD)
-
-$(BUILD):
-	@[ -d $@ ] || mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	@rm -fr $(BUILD) $(TARGET).3dsx $(TARGET).elf
-
-ifneq ($(BUILD),$(notdir $(CURDIR)))
-$(OUTPUT).3dsx	:	$(OUTPUT).elf
-$(OUTPUT).elf	:	$(OFILES)
-%.o : %.c
-	$(CC) $(MMDFLAGS) $(CFLAGS) -c $< -o $@
--include $(DEPSDIR)/*.d
-endif
+	rm -f $(OFILES) $(TARGET).elf $(TARGET).3dsx
